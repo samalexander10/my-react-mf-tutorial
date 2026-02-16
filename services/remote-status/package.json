@@ -1,0 +1,12 @@
+{
+  "name": "remote-status",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node ws-server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

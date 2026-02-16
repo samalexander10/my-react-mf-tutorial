@@ -1,46 +1,108 @@
-# Getting Started with Create React App
+# Microfrontend Module Federation Tutorial
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This repo demonstrates a microfrontend architecture using Module Federation to run different JavaScript app types side-by-side in one shell.
 
-## Available Scripts
+## Architecture Overview
 
-In the project directory, you can run:
+```
+my-react-mf-tutorial/
+├── trades-shell/             # Host app (React + Vite)
+├── trades-remote/            # Remote app (React + Vite)
+├── angular-remote/           # Remote app (Angular + Webpack)
+├── backend/                  # Spring Boot API for trade data
+└── services/remote-status/   # WebSocket status broadcaster
+```
 
-### `npm start`
+### How Module Federation Fits
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+Module Federation allows the shell to load remote modules at runtime from other apps, even if those apps use different frameworks and build tools.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+- `trades-shell` dynamically imports React modules from `trades-remote`.
+- `trades-shell` dynamically imports a bootstrap function from `angular-remote`.
+- Each remote app is built and served independently; the shell only needs the remote entry URLs.
 
-### `npm test`
+## Apps and Ports
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+- `trades-shell`: http://localhost:5176
+- `trades-remote` (preview): http://localhost:5175
+- `angular-remote`: http://localhost:4201
+- `backend` (Spring Boot): http://localhost:8080
+- `remote-status` (WebSocket): ws://localhost:7001
 
-### `npm run build`
+## Quick Start
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### 1) Backend (Spring Boot)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```bash
+cd backend
+./gradlew bootRun
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### 2) React Remote (Vite)
 
-### `npm run eject`
+The React remote should be served in preview mode so `remoteEntry.js` is available under `/assets`.
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```bash
+cd trades-remote
+npm install
+npm run build
+npm run preview -- --port 5175
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### 3) Angular Remote
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+```bash
+cd angular-remote
+npm install
+npm start
+```
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+### 4) Remote Status Service (WebSocket)
 
-## Learn More
+```bash
+cd services/remote-status
+npm install
+npm run dev
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### 5) Shell (Host)
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```bash
+cd trades-shell
+npm install
+npm run dev
+```
+
+Open http://localhost:5176.
+
+## Remote Status Service
+
+The `services/remote-status` service monitors remote entry URLs and notifies the shell when remotes go down or come back up.
+
+What it does:
+
+- Polls the remote entry URLs on a fixed interval.
+- Publishes a snapshot of current status to all connected WebSocket clients.
+- Emits change events when a remote transitions between `up` and `down`.
+
+How the shell uses it:
+
+- The shell connects to `ws://localhost:7001`.
+- When a remote transitions to `up`, the shell re-mounts that remote.
+- When a remote transitions to `down`, the shell shows a fallback error state.
+
+If you move a remote to a different port or path, update the URLs in [services/remote-status/ws-server.js](services/remote-status/ws-server.js).
+
+## Why This Is Useful
+
+This setup shows that Module Federation is framework-agnostic. You can:
+
+- Mix React and Angular in the same UI.
+- Deploy remotes independently.
+- Recover from remote outages without reloading the entire shell.
+
+## Notes
+
+- The React remote is served in preview mode so `remoteEntry.js` is served from `/assets`.
+- The Angular remote uses Webpack with `@angular-architects/module-federation`.
+- The shell uses Vite with `@originjs/vite-plugin-federation`.

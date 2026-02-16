@@ -1,0 +1,43 @@
+<div class="analytics-container">
+  <h2>{{ title() }}</h2>
+
+  @if (loading()) {
+    <div class="loading">Loading trade analytics...</div>
+  }
+
+  @if (error()) {
+    <div class="error">
+      <strong>Error:</strong> {{ error() }}
+    </div>
+  }
+
+  @if (!loading() && !error()) {
+    <div class="stats-grid">
+      @for (stat of stats(); track stat.symbol) {
+        <div class="stat-card" [class.positive]="stat.netPosition > 0" [class.negative]="stat.netPosition < 0">
+          <div class="symbol">{{ stat.symbol }}</div>
+          <div class="position-info">
+            <div class="metric">
+              <span class="label">Total Buy:</span>
+              <span class="value buy">{{ stat.totalBuy }}</span>
+            </div>
+            <div class="metric">
+              <span class="label">Total Sell:</span>
+              <span class="value sell">{{ stat.totalSell }}</span>
+            </div>
+            <div class="metric net">
+              <span class="label">Net Position:</span>
+              <span class="value" [class.positive]="stat.netPosition > 0" [class.negative]="stat.netPosition < 0">
+                {{ stat.netPosition > 0 ? '+' : '' }}{{ stat.netPosition }}
+              </span>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (stats().length === 0) {
+        <div class="empty-state">No trades available</div>
+      }
+    </div>
+  }
+</div>
